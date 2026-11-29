@@ -12,8 +12,12 @@ export default function Footer() {
         </div>
         <div className="text-sm">
           <p className="text-white font-medium mb-2">Support</p>
-          <p>Contact Us</p>
-          <p>Shipping</p>
+          <Link href="/contact" className="block hover:text-white transition-colors">
+            Contact Us
+          </Link>
+          <Link href="/shipping" className="block hover:text-white transition-colors">
+            Shipping
+          </Link>
         </div>
         <div className="text-sm">
           <p className="text-white font-medium mb-2">Legal</p>
