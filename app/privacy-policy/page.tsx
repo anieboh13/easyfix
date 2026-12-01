@@ -6,7 +6,7 @@ export default function PrivacyPolicyPage() {
   return (
     <div className="max-w-3xl mx-auto px-6 py-16 text-sm text-[#22304A] leading-relaxed">
       <h1 className="text-3xl font-bold mb-2">Privacy Policy</h1>
-      <p className="text-[#8B93A1] mb-10">Last updated: September 26, 2026</p>
+      <p className="text-[#8B93A1] mb-10">Last updated: December 1, 2026</p>
 
       <p className="mb-6">
         This Privacy Policy explains how Easy Fix Screens (&quot;we&quot;, &quot;us&quot;) handles
@@ -31,9 +31,9 @@ export default function PrivacyPolicyPage() {
 
       <h2 className="text-lg font-semibold mt-8 mb-2">Third-party services</h2>
       <p className="mb-6">
-        We use third-party providers to run this site (for hosting, database storage, and error
-        monitoring). These providers may process technical data as part of delivering their
-        service to us, under their own privacy policies.
+        We use third-party providers to run this site (for hosting, database storage, error
+        monitoring, and visitor analytics). These providers may process technical data as part of
+        delivering their service to us, under their own privacy policies.
       </p>
 
       <h2 className="text-lg font-semibold mt-8 mb-2">Your rights</h2>
