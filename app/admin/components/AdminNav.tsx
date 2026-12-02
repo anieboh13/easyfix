@@ -13,6 +13,7 @@ export default function AdminNav() {
     { href: '/admin/products', label: 'Products' },
     { href: '/admin/markup', label: 'Markup Rules' },
     { href: '/admin/shipping', label: 'Shipping' },
+    { href: '/admin/exchange-rate', label: 'Exchange Rate' },
     { href: '/admin/orders', label: 'Orders' },
   ]
 

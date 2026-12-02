@@ -4,20 +4,17 @@ import { prisma } from './prisma'
 // Returns: { result, base_code, rates: { NGN, ... }, time_last_update_unix, ... }
 const RATE_API_URL = 'https://open.er-api.com/v6/latest/USD'
 
-// Sanity bounds — reject any fetched rate outside this range so a bad or
-// unexpected API response can never poison your prices. Widen if the naira
-// ever moves outside this.
+// Sanity bounds - reject any rate outside this range (fetched or typed by hand)
+// so a bad value can never poison your prices. Widen if the naira ever moves
+// outside this.
 const MIN_PLAUSIBLE_RATE = 500
 const MAX_PLAUSIBLE_RATE = 5000
 
 // Used only if no ExchangeRate row exists yet AND no live fetch has succeeded.
-// Matches the old static behaviour.
 const FALLBACK_RATE = parseFloat(process.env.USD_TO_NGN_RATE || '1550')
 const DEFAULT_BUFFER_PCT = 5
 
 // --- tiny in-memory cache (per serverless instance) ----------------------
-// calculateFinalPrice() runs once per product/variant inside the refresh
-// loop; this avoids hitting the DB on every single call within one run.
 let cache: { rate: number; bufferPct: number; at: number } | null = null
 const CACHE_TTL_MS = 60_000
 
@@ -56,11 +53,12 @@ export async function getRateInfo() {
     effectiveRate: rate * (1 + bufferPct / 100),
     source: row?.source ?? 'default (no live fetch yet)',
     fetchedAt: row?.fetchedAt ?? null,
+    rateLocked: row?.rateLocked ?? false,
     isLive: !!row,
   }
 }
 
-// Fetches the live official USD→NGN rate. Throws on failure or implausible value.
+// Fetches the live official USD->NGN rate. Throws on failure or implausible value.
 export async function fetchLiveRate(): Promise<number> {
   const res = await fetch(RATE_API_URL, {
     cache: 'no-store', // never let Next cache the FX response
@@ -86,16 +84,26 @@ export async function fetchLiveRate(): Promise<number> {
 }
 
 // Fetches the live rate and stores it (preserving the existing buffer).
-// Throws if the fetch fails — the caller decides whether that aborts its job.
-export async function updateExchangeRate(): Promise<{ rate: number; bufferPct: number }> {
-  const rate = await fetchLiveRate()
+// If a manual rate is pinned, does NOTHING (keeps the pinned rate) unless
+// options.force is true, which fetches live and removes the pin.
+// Throws if the fetch fails - the caller decides whether that aborts its job.
+export async function updateExchangeRate(
+  options?: { force?: boolean }
+): Promise<{ rate: number; bufferPct: number; skipped?: boolean }> {
   const existing = await prisma.exchangeRate.findUnique({ where: { id: 'singleton' } })
+
+  if (existing?.rateLocked && !options?.force) {
+    setCache(existing.rate, existing.bufferPct)
+    return { rate: existing.rate, bufferPct: existing.bufferPct, skipped: true }
+  }
+
+  const rate = await fetchLiveRate()
   const bufferPct = existing?.bufferPct ?? DEFAULT_BUFFER_PCT
 
   await prisma.exchangeRate.upsert({
     where: { id: 'singleton' },
-    update: { rate, source: 'open.er-api.com', fetchedAt: new Date() },
-    create: { id: 'singleton', rate, bufferPct, source: 'open.er-api.com' },
+    update: { rate, source: 'open.er-api.com', fetchedAt: new Date(), rateLocked: false },
+    create: { id: 'singleton', rate, bufferPct, source: 'open.er-api.com', rateLocked: false },
   })
 
   clearRateCache()
@@ -103,7 +111,7 @@ export async function updateExchangeRate(): Promise<{ rate: number; bufferPct: n
   return { rate, bufferPct }
 }
 
-// Admin: update the buffer % (clamped 0–100).
+// Admin: update the buffer % (clamped 0-100).
 export async function setBufferPct(bufferPct: number) {
   const clamped = Math.max(0, Math.min(100, bufferPct))
   await prisma.exchangeRate.upsert({
@@ -115,15 +123,18 @@ export async function setBufferPct(bufferPct: number) {
   return clamped
 }
 
-// Admin: manually pin the official rate (e.g. to match the parallel market).
-// NOTE: the next automatic refresh will overwrite this with the live rate.
+// Admin: manually set the official rate and PIN it. Automatic refreshes leave
+// a pinned rate alone until you unpin it (see updateExchangeRate with force).
 export async function setManualRate(rate: number) {
+  if (!Number.isFinite(rate) || rate < MIN_PLAUSIBLE_RATE || rate > MAX_PLAUSIBLE_RATE) {
+    throw new Error(`Rate must be between ${MIN_PLAUSIBLE_RATE} and ${MAX_PLAUSIBLE_RATE}`)
+  }
   const existing = await prisma.exchangeRate.findUnique({ where: { id: 'singleton' } })
   const bufferPct = existing?.bufferPct ?? DEFAULT_BUFFER_PCT
   await prisma.exchangeRate.upsert({
     where: { id: 'singleton' },
-    update: { rate, source: 'manual', fetchedAt: new Date() },
-    create: { id: 'singleton', rate, bufferPct, source: 'manual' },
+    update: { rate, source: 'manual', fetchedAt: new Date(), rateLocked: true },
+    create: { id: 'singleton', rate, bufferPct, source: 'manual', rateLocked: true },
   })
   clearRateCache()
   return rate

@@ -117,6 +117,7 @@ model ExchangeRate {
   rate      Float    // last known official USD→NGN mid-market rate
   bufferPct Float    @default(5)   // owner-controlled cushion, in percent
   source    String   @default("default") // "open.er-api.com" | "manual" | "default"
+  rateLocked Boolean  @default(false) // true = manual rate is pinned; automatic refresh leaves it alone
   fetchedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
