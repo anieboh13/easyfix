@@ -5,8 +5,8 @@ const resend = new Resend(process.env.RESEND_API_KEY)
 type RefreshResult = { id: string; success: boolean; action?: string; error?: string }
 type RefreshSummary = { totalProcessed: number; results: RefreshResult[] }
 
-// Raw sender — never throws, so a broken email alert can never crash the
-// cron job it's supposed to be reporting on.
+// Raw sender - never throws, so a broken email can never crash the
+// cron job it is reporting on. Used for both failure and success emails.
 export async function sendFailureAlert(subject: string, bodyLines: string[]) {
   try {
     await resend.emails.send({
@@ -20,11 +20,25 @@ export async function sendFailureAlert(subject: string, bodyLines: string[]) {
   }
 }
 
-// Looks at a refresh job's summary and emails only if something actually
-// failed — silent on a clean run, so you're never spammed on success.
-export async function alertOnPartialFailures(jobName: string, summary: RefreshSummary) {
+// Emails after every refresh run: a success summary if nothing failed,
+// or a failure list if something did.
+export async function reportRefreshResult(jobName: string, summary: RefreshSummary) {
   const failures = summary.results.filter((r) => !r.success)
-  if (failures.length === 0) return
+
+  if (failures.length === 0) {
+    const counts: Record<string, number> = {}
+    for (const r of summary.results) {
+      const key = r.action ?? 'done'
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+    const lines = [
+      `${jobName} finished successfully. ${summary.totalProcessed} product(s) processed, 0 failures.`,
+      '',
+      ...Object.entries(counts).map(([action, n]) => `- ${action}: ${n}`),
+    ]
+    await sendFailureAlert(`[Easy Fix Screens] ${jobName}: completed successfully`, lines)
+    return
+  }
 
   const lines = [
     `${jobName} finished with ${failures.length} failure(s) out of ${summary.totalProcessed} product(s) processed.`,

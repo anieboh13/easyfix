@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { refreshAllProductVariants } from '@/lib/refresh-variants'
-import { alertOnPartialFailures, sendFailureAlert } from '@/lib/cron-alerts'
+import { reportRefreshResult, sendFailureAlert } from '@/lib/cron-alerts'
 
 export async function GET(req: NextRequest) {
   const authHeader = req.headers.get('authorization')
@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const summary = await refreshAllProductVariants()
-    await alertOnPartialFailures('Variant refresh', summary)
+    await reportRefreshResult('Variant refresh', summary)
     return NextResponse.json(summary)
   } catch (err) {
     await sendFailureAlert('[Easy Fix Screens] Variant refresh cron crashed', [

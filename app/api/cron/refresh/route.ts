@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { refreshAllProducts } from '@/lib/refresh'
-import { alertOnPartialFailures, sendFailureAlert } from '@/lib/cron-alerts'
+import { reportRefreshResult, sendFailureAlert } from '@/lib/cron-alerts'
 
 export async function GET(req: NextRequest) {
   const authHeader = req.headers.get('authorization')
@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const summary = await refreshAllProducts()
-    await alertOnPartialFailures('Price refresh', summary)
+    await reportRefreshResult('Price refresh', summary)
     return NextResponse.json(summary)
   } catch (err) {
     await sendFailureAlert('[Easy Fix Screens] Price refresh cron crashed', [
