@@ -42,7 +42,7 @@ async function refreshViaDirectApi(refreshToken: string) {
   const res = await fetch(`${AE_OP_API_URL}${REFRESH_METHOD}${query}`, { method: 'POST' })
   const data = await res.json()
 
-  console.log('AliExpress refresh result:', JSON.stringify(data, null, 2))
+    console.log('AliExpress token refresh responded, code:', data.code)
 
   if (!res.ok || data.error_response || (data.code && data.code !== '0')) {
     throw new Error(
